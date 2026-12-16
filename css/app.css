@@ -168,6 +168,12 @@ h3 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 600; color: var
 .simples button { align-items: center; min-height: 44px; padding: 6px 8px; margin: 0 -8px; width: calc(100% + 16px); }
 .simples small { display: block; font-size: 13px; }
 .pilha { display: grid; gap: 16px; align-content: start; }
+.parcelas { display: grid; gap: 16px 40px; }
+.simples .parcela { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 6px 8px; margin: 0 -8px; width: calc(100% + 16px); }
+.parcela > .num { flex: none; }
+.curtas li { display: grid; grid-template-columns: 52px 1fr 92px; gap: 10px; align-items: center; padding: 5px 0; text-align: right; }
+.curtas .suave { text-align: left; }
+.curtas .trilho { margin: 0; }
 .lancamentos { margin-top: 4px; }
 .lancamentos button { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 10px 0; border-radius: 0; border-bottom: 1px solid var(--color-neutral-3); }
 .lancamentos b { font-weight: 600; overflow-wrap: anywhere; }
@@ -230,6 +236,7 @@ h3 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 600; color: var
   .numeros > div { padding: 20px; display: flex; flex-direction: column; }
   .numeros .arco-statistic-value { font-size: 22px; line-height: 38px; }
   .meses { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .parcelas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .conta { grid-template-columns: 52px minmax(0, 1fr) 140px 48px; padding-right: 12px; }
   .nova-conta { grid-template-columns: minmax(0, 1fr) 140px auto; padding: 16px 20px; }
   .nova-conta button { grid-column: auto; }

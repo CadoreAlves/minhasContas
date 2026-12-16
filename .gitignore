@@ -4,3 +4,5 @@ historico-contas*.json
 meus-dados*.json
 *.ofx
 *.csv
+cartoes*.json
+*fatura*.pdf

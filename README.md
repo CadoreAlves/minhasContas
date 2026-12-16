@@ -24,7 +24,7 @@ A `apiKey` pode ficar pública: ela só identifica o projeto.
 
 ## 3. Trazer o histórico
 
-Em **Ajustes > Importar**, escolha o seu arquivo de histórico ou de backup. Para os gastos, importe em **Gastos** o extrato da conta (OFX de qualquer banco ou CSV do Inter). Importar o mesmo período de novo não duplica nada.
+Em **Ajustes > Importar**, escolha o seu arquivo de histórico ou de backup. Para os gastos, importe em **Gastos** o extrato da conta (OFX de qualquer banco ou CSV do Inter). Importe também as faturas do cartão: OFX, ou o PDF do Inter. Dá para escolher vários arquivos de uma vez, e importar o mesmo de novo não duplica nada.
 
 ## 4. Pôr no celular
 
@@ -44,6 +44,7 @@ Abrir o `index.html` com dois cliques não funciona, porque o navegador bloqueia
 | `js/app.js` | Telas e interações |
 | `js/calculo.js` | Regras: fixa, recorrente, novidade, variação |
 | `js/gastos.js` | Leitura do extrato e categorias. Suas regras pessoais ficam no banco, não aqui. |
+| `js/pdf/` | Leitor de PDF (PDF.js, licença Apache 2.0), usado só ao importar fatura |
 | `js/banco.js` | Login e gravação |
 | `js/demo.js` | Dados fictícios do modo demonstração |
 

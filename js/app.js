@@ -133,8 +133,8 @@ function linhaConta(c, ym, agora) {
 // Gastos: o que saiu da conta, por categoria
 function gastos() {
   const ms = G.mesesExtrato(D);
-  const importar = `<button class="arco-btn ${ms.length ? 'arco-btn-secondary' : 'arco-btn-primary'}" data-acao="importar">${icone('upload')} Importar extrato</button>`;
-  if (!ms.length) return `${avisoDemo()}<div class="topo"><div><h1>Gastos</h1></div></div><section class="cartao vazio"><p>Importe o extrato da sua conta, em OFX ou no CSV do Inter, para ver para onde vai o dinheiro.</p>${importar}</section>`;
+  const importar = `<button class="arco-btn ${ms.length ? 'arco-btn-secondary' : 'arco-btn-primary'}" data-acao="importar">${icone('upload')} Importar extrato ou fatura</button>`;
+  if (!ms.length) return `${avisoDemo()}<div class="topo"><div><h1>Gastos</h1></div></div><section class="cartao vazio"><p>Importe o extrato da conta e as faturas do cartão para ver para onde vai o dinheiro.</p>${importar}</section>`;
   if (!ms.includes(gasto.ym)) gasto.ym = ms.at(-1);
   const anual = gasto.modo === 'ano', a = gasto.ym.slice(0, 4), periodo = anual ? ms.filter(m => m.startsWith(a)) : [gasto.ym];
   const itens = G.itensDo(D, periodo), s = G.somar(itens), n = periodo.length, i = ms.indexOf(gasto.ym);
@@ -154,7 +154,7 @@ function gastos() {
       <span class="trilho ${passou ? 'passou' : ''}"><i style="width:${Math.max(0, Math.min(100, x.valor / (meta || maior) * 100))}%"></i></span><span class="linha suave"><span>${plural(x.n, 'lançamento', 'lançamentos')}</span><span>${nota}</span></span></button></li>`;
   };
   const bloco = (g, titulo) => { const l = gastoCats.filter(([c]) => G.grupoCat(c) === g); return l.length ? `<h3>${titulo}<span>${R(s[g])}</span></h3><ul class="categorias">${l.map(linhaCat).join('')}</ul>` : ''; };
-  const tops = G.lugares(itens);
+  const tops = G.lugares(itens), prox = C.somaMes(C.mesDe(hoje()), 1), pc = G.parcelas(D, prox), maxP = Math.max(...pc.porMes.map(x => x.valor), 1);
   return `${avisoDemo()}
   <div class="topo"><div class="troca-mes">
     <button class="redondo" data-acao="gasto-periodo" data-v="-1" data-foco="g-ant" aria-label="Período anterior" ${(anual ? ms[0] < a : i > 0) ? '' : 'disabled'}>${icone('left')}</button>
@@ -174,12 +174,17 @@ function gastos() {
     <div class="legenda"><span><i style="background:rgb(var(--variaveis))"></i>Dia a dia</span><span><i style="background:rgb(var(--fixas))"></i>Contas</span></div></div>
     <svg class="grafico" id="grafico" data-modo="gastos" data-ref="${anual ? ms.filter(m => m.startsWith(a)).at(-1) : gasto.ym}" role="group" aria-label="Gasto por mês, dia a dia e contas"></svg></section>
   ${tops.length ? `<section class="cartao"><h2>Onde mais saiu no dia a dia</h2><ul class="simples">${tops.map(x => `<li><button data-acao="buscar" data-v="${esc(x.nome)}"><span>${esc(x.nome)}<small class="suave">${plural(x.n, 'vez', 'vezes')}, ${R(x.valor / x.n)} cada</small></span>${R(x.valor)}</button></li>`).join('')}</ul></section>` : ''}</div>
+  <section class="cartao" id="parcelas"><div class="cartao-topo"><div><h2>Parcelas que ainda vão cair</h2>${pc.lista.length ? `<p class="suave">${R(pc.porMes[0].valor)} já comprometidos em ${nomeMes(prox, { month: 'long' })}, ${R(pc.total)} no total</p>` : ''}</div>
+    <button class="arco-btn arco-btn-secondary" data-acao="parcela">${icone('plus')} Adicionar</button></div>
+    ${pc.lista.length ? `<div class="parcelas"><ul class="simples">${pc.lista.map(p => `<li><${p.manual == null ? 'div' : `button data-acao="parcela" data-v="${p.manual}"`} class="parcela"><span>${esc(p.nome)}<small class="suave">${esc(p.onde)} · ${p.faltam === 1 ? 'falta 1, em' : `faltam ${p.faltam}, até`} ${nomeMes(p.ultima, { month: 'short' })}/${p.ultima.slice(0, 4)}</small></span>${R(p.valor)}</${p.manual == null ? 'div' : 'button'}></li>`).join('')}</ul>
+      <ul class="barras curtas" aria-label="Comprometido por mês">${pc.porMes.slice(0, 12).map(x => `<li><span class="suave">${nomeMes(x.ym, { month: 'short' })}/${x.ym.slice(2, 4)}</span><span class="trilho"><i style="width:${x.valor / maxP * 100}%"></i></span>${R(x.valor)}</li>`).join('')}</ul></div>`
+    : '<p class="ajuda" style="margin:0">As compras parceladas aparecem aqui quando você importa as faturas. Dá para cadastrar as que não são de cartão.</p>'}</section>
   <section class="cartao" id="lancamentos"><div class="cartao-topo"><h2>${gasto.cat ? G.nomeCat(gasto.cat) : 'Lançamentos'}</h2>
     <div class="botoes">${gasto.cat && ['dia', 'contas'].includes(G.grupoCat(gasto.cat)) ? `<button class="arco-btn arco-btn-secondary" data-acao="meta">${metas[gasto.cat] ? `Limite: ${moeda.format(metas[gasto.cat])}` : 'Definir limite mensal'}</button>` : ''}${gasto.cat ? '<button class="arco-btn arco-btn-secondary" data-acao="cat" data-v="">Ver todos</button>' : ''}</div></div>
     <input class="campo" type="search" data-busca data-foco="busca" value="${esc(gasto.busca)}" placeholder="Buscar lugar, pessoa ou categoria" aria-label="Buscar lançamentos">
     ${lista.length ? `<p class="ajuda" style="margin:12px 0 0">${plural(lista.length, 'lançamento', 'lançamentos')}, saldo de ${R(C.r2(lista.reduce((t, x) => t + x.valor, 0)))}</p>
     <ul class="lancamentos">${lista.slice(0, gasto.mostrar).map(x => `<li data-k="${esc(x.id)}"><button data-acao="classificar" data-ym="${x.ym}" data-id="${esc(x.id)}" data-foco="l-${esc(x.id)}">
-      <span class="num suave">${diaMes(x.data)}</span><span><b>${esc(x.desc)}</b><small class="suave">${esc([x.tipo, x.local].filter(Boolean).join(' · '))}</small></span>
+      <span class="num suave">${diaMes(x.data)}</span><span><b>${esc(x.desc)}</b><small class="suave">${esc([x.tipo, x.parcela && `parcela ${x.parcela}`, x.local].filter(Boolean).join(' · '))}</small></span>
       <span class="direita"><span class="num ${x.valor > 0 ? 'desceu' : ''}">${x.valor > 0 ? '+' : ''}${moeda.format(x.valor)}</span><span class="arco-tag ${x.categoria === 'outros' ? 'arco-tag-checked arco-tag-gold' : 'tag-neutra'}">${G.nomeCat(x.categoria)}</span></span></button></li>`).join('')}</ul>
     ${lista.length > gasto.mostrar ? `<button class="arco-btn arco-btn-secondary cheio" data-acao="mais">Mostrar mais ${Math.min(60, lista.length - gasto.mostrar)}</button>` : ''}` : '<p class="vazio">Nada encontrado.</p>'}</section>`;
 }
@@ -232,7 +237,7 @@ function ajustes() {
     ${a.metodos.map((m, i) => `<div class="linha-metodo"><input class="campo" value="${esc(m)}" data-muda="metodo" data-id="${i}" data-foco="mt${i}" maxlength="40" aria-label="Forma de pagamento"><button class="redondo" data-acao="tirar-metodo" data-id="${i}" aria-label="Remover ${esc(m)}">${icone('delete')}</button></div>`).join('')}
     <form class="linha-metodo" data-envia="novo-metodo"><input class="campo" name="nome" data-foco="nmt" placeholder="Nova forma" aria-label="Nova forma de pagamento" maxlength="40" autocomplete="off" required><button class="redondo" aria-label="Adicionar forma de pagamento">${icone('plus')}</button></form></section>
   <section class="cartao metade"><h2>Aparência</h2><div class="filtro" role="group" aria-label="Tema" style="margin-top:12px">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([v, n]) => `<button data-acao="tema" data-v="${v}" data-foco="t-${v}" aria-pressed="${tema === v}">${n}</button>`).join('')}</div></section>
-  <section class="cartao ${demonstracao ? 'dois' : 'metade'}"><h2>Arquivos</h2><p class="ajuda">Importe um extrato (OFX, ou CSV do Inter) ou um backup. O backup tem todos os seus valores: guarde fora do repositório.</p>
+  <section class="cartao ${demonstracao ? 'dois' : 'metade'}"><h2>Arquivos</h2><p class="ajuda">Importe extratos e faturas (OFX de qualquer banco, CSV e fatura em PDF do Inter) ou um backup. O backup tem todos os seus valores: guarde fora do repositório.</p>
     <div class="botoes"><button class="arco-btn arco-btn-secondary" data-acao="exportar">${icone('download')} Exportar</button><button class="arco-btn arco-btn-secondary" data-acao="importar">${icone('upload')} Importar</button>
     ${demonstracao ? '<button class="arco-btn arco-btn-secondary" data-acao="recomecar">Voltar aos dados fictícios</button>' : ''}</div></section>
   ${demonstracao ? '' : `<section class="cartao metade"><h2>Conta</h2><p class="ajuda">${esc(usuario.email)}</p><button class="arco-btn arco-btn-secondary" data-acao="sair">${icone('exit')} Sair deste aparelho</button></section>`}`;
@@ -398,10 +403,11 @@ function editarConta(c, ym) {
 function classificar(ym, id) {
   const x = G.itensDo(D, [ym]).find(i => i.id === id), texto = G.simples(x.desc);
   const iguais = G.itensDo(D, G.mesesExtrato(D)).filter(i => G.simples(i.desc) === texto && i.valor > 0 === x.valor > 0);
+  if (x.categoria === 'faturapaga') return abrir('Pagamento de fatura', `<p><strong>${esc(x.desc)}</strong><br><span class="suave">${diaMes(x.data)} · ${R(x.valor)}</span></p><p>Este valor pagou uma fatura que você já importou. Ele não conta como gasto porque as compras dela já contam, uma a uma.</p>`);
   const grupos = [['dia', 'Dia a dia'], ['contas', 'Contas do mês'], ['pontual', 'Pontuais'], ['renda', 'Entradas'], ['fora', 'Não é gasto']];
   abrir('Qual é a categoria?', `<p><strong>${esc(x.desc)}</strong><br><span class="suave">${diaMes(x.data)} · ${esc(x.tipo)} · ${R(x.valor)}</span></p>
     ${iguais.length > 1 ? `<label class="marcado"><input type="checkbox" id="todos" ${x.cat ? '' : 'checked'}> Usar nos ${iguais.length} lançamentos com esse nome e nos próximos</label>` : '<label class="marcado"><input type="checkbox" id="todos" checked> Usar também nos próximos com esse nome</label>'}
-    ${grupos.map(([g, t]) => `<div><h3>${t}</h3><div class="escolhas">${Object.keys(G.CATEGORIAS).filter(c => G.grupoCat(c) === g).map(c => `<button data-cat="${c}" aria-pressed="${c === x.categoria}">${G.nomeCat(c)}</button>`).join('')}</div></div>`).join('')}`);
+    ${grupos.map(([g, t]) => `<div><h3>${t}</h3><div class="escolhas">${Object.keys(G.CATEGORIAS).filter(c => G.grupoCat(c) === g && c !== 'faturapaga').map(c => `<button data-cat="${c}" aria-pressed="${c === x.categoria}">${G.nomeCat(c)}</button>`).join('')}</div></div>`).join('')}`);
   janela.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
     const cat = b.dataset.cat, todos = janela.querySelector('#todos').checked;
     janela.close();
@@ -416,6 +422,24 @@ function classificar(ym, id) {
 function gravarCategorias(ym, cats) {
   for (const id in cats) D.extratos[ym].itens[id].cat = cats[id];
   salvar(banco.salvarCategorias(ym, cats));
+}
+function editarParcela(i) {
+  const ps = D.ajustes.parcelamentos || [], p = ps[i], prox = C.somaMes(C.mesDe(hoje()), 1);
+  const faltam = p ? (p.ultima.slice(0, 4) - prox.slice(0, 4)) * 12 + (p.ultima.slice(5) - prox.slice(5)) + 1 : '';
+  abrir(p ? 'Editar parcelas' : 'Adicionar parcelas', `<form style="display:grid;gap:16px"><label>Nome<input class="campo" name="nome" maxlength="80" required value="${esc(p?.nome)}" placeholder="Ex.: ITBI"></label>
+    <label>Valor da parcela<input class="campo valor-campo" style="text-align:left" name="valor" inputmode="decimal" autocomplete="off" value="${campoValor(p?.valor)}" placeholder="0,00"></label>
+    <label>Quantas faltam, contando a de ${nomeMes(prox, { month: 'long' })}<input class="campo" name="faltam" type="number" min="1" max="480" inputmode="numeric" required value="${faltam}"></label>
+    <p class="suave">Se o nome for igual ao de uma conta fixa, ela sai do mês sozinha depois da última parcela.</p>
+    <div class="rodape">${p ? '<button type="button" class="arco-btn arco-btn-secondary esquerda" id="tirar">Excluir</button>' : ''}<button class="arco-btn arco-btn-primary">Salvar</button></div></form>`);
+  const f = janela.querySelector('form'), gravar = l => { janela.close(); gravarAjustes({ ...D.ajustes, parcelamentos: l }); };
+  f.onsubmit = e => {
+    e.preventDefault();
+    const valor = C.lerValor(f.valor.value), nome = f.nome.value.trim();
+    if (!valor || !nome) return (valor ? f.nome : f.valor).classList.add('erro');
+    const n = { nome, valor, ultima: C.somaMes(prox, +f.faltam.value - 1) };
+    gravar(p ? ps.map((x, k) => k === i ? n : x) : [...ps, n]);
+  };
+  janela.querySelector('#tirar')?.addEventListener('click', () => gravar(ps.filter((_, k) => k !== i)));
 }
 function definirMeta() {
   const cat = gasto.cat, atual = D.ajustes.metas?.[cat];
@@ -453,6 +477,7 @@ const acoes = {
   mais: () => { gasto.mostrar += 60; desenhar(); },
   classificar: b => classificar(b.dataset.ym, b.dataset.id),
   meta: definirMeta,
+  parcela: b => editarParcela(b.dataset.v == null ? -1 : +b.dataset.v),
   'abrir-mes': b => { tirarDica(); mesAberto = b.dataset.v; },
   marcar: b => {
     const ym = mesAberto, c = C.contasDo(D, ym).find(x => x.id === b.dataset.id);
@@ -518,27 +543,70 @@ document.addEventListener('input', e => { if ('busca' in e.target.dataset) { gas
 document.addEventListener('submit', e => { const f = e.target.closest('[data-envia]'); if (f) { e.preventDefault(); envios[f.dataset.envia](f); } });
 document.addEventListener('change', async e => {
   if (e.target.id === 'arquivo') {
-    const arq = e.target.files[0]; e.target.value = '';
-    if (!arq) return;
-    try { prepararImportacao(await arq.text()); } catch (err) { avisar(err instanceof SyntaxError ? 'Não reconheci o arquivo.' : err.message, null, true); }
+    const arqs = [...e.target.files]; e.target.value = '';
+    if (!arqs.length) return;
+    let atual;
+    try {
+      const lidos = [];
+      for (atual of arqs) lidos.push(/\.pdf$/i.test(atual.name) || atual.type === 'application/pdf' ? await lerPdf(atual) : lerArquivo(await atual.text()));
+      prepararImportacao(juntar(lidos));
+    } catch (err) { console.warn(err); avisar(`${arqs.length > 1 ? atual.name + ': ' : ''}${err instanceof SyntaxError ? 'Não reconheci o arquivo.' : err.message}`, null, true); }
     return;
   }
   const i = e.target.closest('[data-muda]'); if (i) mudancas[i.dataset.muda](i);
 });
 // Aceita extrato (OFX ou CSV) ou um arquivo deste site (JSON). O que já existe no extrato nunca é duplicado.
-function prepararImportacao(texto) {
-  const backup = texto.trimStart().startsWith('{');
-  let novo, resumo;
+function lerArquivo(texto, fatura) {
+  let novo;
+  const backup = !fatura && texto.trimStart().startsWith('{');
   if (backup) {
     const x = JSON.parse(texto), v = C.validar({ meses: {}, ...x }), a = x.ajustes || {};
     novo = { meses: v.meses, extratos: G.validarExtratos(x.extratos), ajustes: v.ajustes, completar: x.completar === true };
     if (a.regras) novo.ajustes.regras = G.validarRegras(a.regras);
     if (a.metas) novo.ajustes.metas = G.validarMetas(a.metas);
+    if (a.faturas) novo.ajustes.faturas = G.validarFaturas(a.faturas);
+    if (a.parcelamentos) novo.ajustes.parcelamentos = G.validarParcelamentos(a.parcelamentos);
   } else {
-    const e = G.lerExtrato(texto);
-    novo = { meses: {}, ajustes: {}, extratos: Object.fromEntries(Object.entries(e.itens).map(([m, itens]) => [m, { itens }])), completar: true };
+    const e = fatura || G.lerExtrato(texto);
+    novo = { meses: {}, ajustes: e.faturas ? { faturas: e.faturas } : {}, extratos: Object.fromEntries(Object.entries(e.itens).map(([m, itens]) => [m, { itens }])), completar: true };
   }
-  const base = demonstracao && D.ficticio ? { meses: {}, extratos: {}, ajustes: { fixas: [], metodos: D.ajustes.metodos, regras: [], metas: {} } } : D;
+  return novo;
+}
+// Junta vários arquivos numa importação só.
+function juntar(lista) {
+  if (lista.length === 1) return lista[0];
+  if (lista.some(n => !n.completar)) throw new Error('Importe o backup sozinho, sem outros arquivos.');
+  const t = { meses: {}, extratos: {}, ajustes: {}, completar: true };
+  for (const n of lista) {
+    Object.assign(t.meses, n.meses);
+    for (const m in n.extratos) t.extratos[m] = { itens: { ...t.extratos[m]?.itens, ...n.extratos[m].itens } };
+    const faturas = { ...t.ajustes.faturas, ...n.ajustes.faturas };
+    Object.assign(t.ajustes, n.ajustes); t.ajustes.faturas = faturas;
+  }
+  return t;
+}
+async function lerPdf(arq) {
+  const bytes = new Uint8Array(await arq.arrayBuffer());
+  // Alguns PDFs do Inter vêm com espaço vazio antes do começo real.
+  let ini = 0; while (ini < bytes.length - 4 && !(bytes[ini] === 37 && bytes[ini + 1] === 80 && bytes[ini + 2] === 68 && bytes[ini + 3] === 70)) ini++;
+  const pdf = await import('./pdf/pdf.min.mjs');
+  pdf.GlobalWorkerOptions.workerSrc = new URL('./pdf/pdf.worker.min.mjs', import.meta.url).href;
+  let doc;
+  try { doc = await pdf.getDocument({ data: bytes.slice(ini), isEvalSupported: false }).promise; } catch (e) { throw new Error(e.name === 'PasswordException' ? 'Este PDF tem senha. Salve uma cópia sem senha e tente de novo.' : 'Não consegui abrir este PDF.'); }
+  const linhas = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const ys = [];
+    for (const i of (await (await doc.getPage(p)).getTextContent()).items) {
+      if (!i.str.trim()) continue;
+      const y = i.transform[5], l = ys.find(l => Math.abs(l.y - y) < 3) || ys[ys.push({ y, t: [] }) - 1];
+      l.t.push({ x: i.transform[4], fim: i.transform[4] + i.width, texto: i.str, corpo: Math.abs(i.transform[0]) || 10 });
+    }
+    ys.sort((a, b) => b.y - a.y).forEach(l => linhas.push(l.t.sort((a, b) => a.x - b.x).map((t, k, v) => (k && t.x - v[k - 1].fim > t.corpo * .15 ? ' ' : '') + t.texto).join('').replace(/\s+/g, ' ').trim()));
+  }
+  return lerArquivo('', G.faturaInter(linhas));
+}
+function prepararImportacao(novo) {
+  const base = demonstracao && D.ficticio ? { meses: {}, extratos: {}, ajustes: { fixas: [], metodos: D.ajustes.metodos, regras: [], metas: {}, faturas: {}, parcelamentos: [] } } : D;
   const salvos = C.salvos(base);
   if (novo.completar) {
     novo.meses = Object.fromEntries(Object.entries(novo.meses).filter(([m]) => !salvos.includes(m)));
@@ -547,6 +615,8 @@ function prepararImportacao(texto) {
     if (b.metodos.length) delete n.metodos;
     if (n.regras) n.regras = [...(b.regras || []), ...n.regras.filter(r => !(b.regras || []).some(y => y.texto === r.texto && y.lado === r.lado))];
     n.metas = { ...n.metas, ...b.metas };
+    n.faturas = { ...b.faturas, ...n.faturas };
+    n.parcelamentos = [...(b.parcelamentos || []), ...(n.parcelamentos || []).filter(p => !(b.parcelamentos || []).some(y => C.chave(y.nome) === C.chave(p.nome)))];
   }
   let novos = 0, repetidos = 0;
   for (const m in novo.extratos) for (const id in novo.extratos[m].itens) {
@@ -556,16 +626,22 @@ function prepararImportacao(texto) {
   novo.ajustes = { ...base.ajustes, ...novo.ajustes };
   if (!novo.ajustes.metodos.length) novo.ajustes.metodos = D.ajustes.metodos;
   const ms = Object.keys(novo.meses).sort(), es = Object.keys(novo.extratos).sort();
-  if (!ms.length && !novos && novo.completar) return avisar('Tudo o que está neste arquivo já foi importado.');
-  resumo = [ms.length && `<li>${plural(ms.length, 'mês de contas', 'meses de contas')}, de ${nomeMes(ms[0])} a ${nomeMes(ms.at(-1))}${novo.completar ? '' : ' (substitui os que você já tem)'}</li>`,
-    es.length && `<li>${plural(novo.completar ? novos : novos + repetidos, 'lançamento', 'lançamentos')} do extrato, de ${nomeMes(es[0])} a ${nomeMes(es.at(-1))}</li>`,
+  const tamanho = a => ['regras', 'parcelamentos', 'fixas'].reduce((t, k) => t + (a[k]?.length || 0), 0) + Object.keys(a.faturas || {}).length + Object.keys(a.metas || {}).length;
+  const ajustesNovos = novo.completar && tamanho(novo.ajustes) > tamanho(base.ajustes);
+  if (!ms.length && !novos && novo.completar && !ajustesNovos) return avisar('Tudo o que está neste arquivo já foi importado.');
+  const nf = Object.keys(novo.ajustes.faturas || {}).filter(k => !base.ajustes.faturas?.[k]).length;
+  const resumo = [ms.length && `<li>${plural(ms.length, 'mês de contas', 'meses de contas')}, de ${nomeMes(ms[0])} a ${nomeMes(ms.at(-1))}${novo.completar ? '' : ' (substitui os que você já tem)'}</li>`,
+    es.length && `<li>${plural(novo.completar ? novos : novos + repetidos, 'lançamento', 'lançamentos')}, de ${nomeMes(es[0])} a ${nomeMes(es.at(-1))}</li>`,
+    nf && `<li>${plural(nf, 'fatura de cartão', 'faturas de cartão')}. O pagamento delas deixa de contar como gasto, porque as compras já contam</li>`,
+    !ms.length && !novos && ajustesNovos && '<li>Regras de categoria e parcelas novas</li>',
     novo.completar && repetidos && `<li>${plural(repetidos, 'lançamento já estava', 'lançamentos já estavam')} aqui e não ${repetidos === 1 ? 'muda' : 'mudam'}</li>`,
     novo.completar && salvos.length && ms.length && '<li>Os meses de contas que você já tem continuam iguais</li>'].filter(Boolean).join('');
-  confirmar('Importar este arquivo?', `<ul class="resumo">${resumo}</ul>`, 'Importar', async () => {
+  confirmar('Importar?', `<ul class="resumo">${resumo}</ul>`, 'Importar', async () => {
     if (demonstracao) await banco.limparFicticios();
-    salvar(banco.importar(novo));
     mesAnalisado = ''; gasto.ym = null; gasto.cat = null; anoAberto = null;
+    salvar(banco.importar(novo));
     if (es.length) location.hash = '#gastos';
+    desenhar();
     avisar('Importação concluída');
   });
 }

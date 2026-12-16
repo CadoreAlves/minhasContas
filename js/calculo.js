@@ -36,6 +36,8 @@ export function contasDo(D, ym) {
     const k = chave(nome);
     if (vistas.has(k)) return false;
     vistas.add(k);
+    // Conta parcelada some sozinha depois da última parcela.
+    if ((D.ajustes.parcelamentos || []).some(p => chave(p.nome) === k && ym > p.ultima)) return false;
     return ehFixa(D, nome) || janela.every(mes => temConta(mes, nome));
   });
   return nomes.map((nome, i) => ({
