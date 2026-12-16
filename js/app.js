@@ -13,7 +13,8 @@ const app = $('#app'), janela = $('#janela');
 let banco, D, usuario, filtro = 'Todas', inicioYm = C.mesDe(hoje()), ordemTeto = 'data', mesAberto = C.mesDe(hoje()), anoAberto;
 const gasto = { modo: 'mes', ym: null, cat: null, busca: '', mostrar: 30 };
 const tetoAberto = () => location.hash.match(/^#teto-([a-z0-9-]+)$/)?.[1];
-const tela = () => tetoAberto() ? 'teto' : ['mes', 'gastos', 'ano', 'ajustes'].find(t => location.hash === '#' + t) || 'inicio';
+const movAberto = () => location.hash.match(/^#mov-(entrou|saiu)$/)?.[1];
+const tela = () => tetoAberto() ? 'teto' : movAberto() ? 'mov' : ['fixas', 'revisar', 'mes', 'gastos', 'ano', 'ajustes'].find(t => location.hash === '#' + t) || 'inicio';
 
 // ---------- Textos ----------
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -46,9 +47,9 @@ function desenhar() {
   proxima.innerHTML = `
     <nav class="nav" aria-label="Principal">
       <div class="marca"><img src="icone.svg" alt="">${esc(NOME)}</div>
-      <ul>${menu.map(([id, i, n]) => `<li><a href="#${id}" ${t === id || (t === 'teto' && id === 'inicio') ? 'aria-current="page"' : ''}>${icone(i)}${n}</a></li>`).join('')}</ul>
+      <ul>${menu.map(([id, i, n]) => `<li><a href="#${id}" ${t === id || (['teto', 'mov', 'fixas', 'revisar'].includes(t) && id === 'inicio') ? 'aria-current="page"' : ''}>${icone(i)}${n}</a></li>`).join('')}</ul>
     </nav>
-    <main class="conteudo" data-k="${t}${tetoAberto() || ''}">${{ inicio, teto, mes, gastos, ano, ajustes }[t]()}</main>`;
+    <main class="conteudo" data-k="${t}${tetoAberto() || movAberto() || ''}">${{ inicio, teto, mov, fixas, revisar, mes, gastos, ano, ajustes }[t]()}</main>`;
   atualizarFilhos(app, proxima);
   if (t === 'ano' || t === 'gastos') desenharGrafico();
   if (t === 'teto') desenharTeto();
@@ -63,29 +64,72 @@ function desenharEntrada() {
 
 const avisoDemo = () => demonstracao ? `<div class="arco-alert">${icone('warning')}<span>Demonstração com dados fictícios, salvos só neste navegador. Para usar os seus, siga o README ou importe um arquivo em Ajustes.</span></div>` : '';
 
-// Início: cada teto, com o que já foi e o que ainda dá para gastar
-function inicio() {
-  const ym = inicioYm, agora = C.mesDe(hoje()), p = T.painel(D, ym, hoje()), atual = ym === agora, nome = nomeMes(ym, { month: 'long' });
-  const temTeto = T.tetosDe(D).some(t => t.valor), ne = p.estouradas.length, na = p.atencao.length;
-  const titulo = !temTeto ? 'Quanto cada área pode gastar?' : ne ? `${plural(ne, 'teto estourado', 'tetos estourados')} em ${nome}` : na ? `Dentro dos tetos, com ${plural(na, 'ponto', 'pontos')} de atenção` : `Tudo dentro dos tetos em ${nome}`;
-  const fontes = T.atualizacao(D);
-  return `${avisoDemo()}
-  <div class="topo junto"><div class="troca-mes pequena">
+// Início: uma frase, o que pede atenção e um número por categoria
+const trocaMes = (ym, f) => `<div class="troca-mes pequena">
     <button class="redondo" data-acao="inicio-mes" data-v="-1" data-foco="i-ant" aria-label="Mês anterior">${icone('left')}</button>
-    <span class="maiuscula mes-nome" aria-live="polite">${nomeMes(ym)}</span>
-    <button class="redondo" data-acao="inicio-mes" data-v="1" data-foco="i-prox" aria-label="Próximo mês" ${ym >= agora ? 'disabled' : ''}>${icone('right')}</button></div>
-    <a class="arco-btn arco-btn-secondary" href="#ajustes">Editar tetos</a></div>
-  <div><h1>${titulo}</h1>${temTeto ? '' : '<p class="suave">Toque numa categoria para definir o teto dela.</p>'}</div>
-  <section class="numeros" aria-label="Resumo do mês">
-    ${numero(atual ? 'Ainda livre nos tetos' : 'Sobrou nos tetos', R(p.livre), p.passou > 0 ? `<span class="subiu">${R(p.passou)} acima nos estourados</span>` : 'somando o dia a dia', 'largo')}
-    ${numero('Salário', R(p.salario), p.falta == null ? '<a href="#ajustes">Definir o esperado</a>' : p.falta > 0 ? `${atual ? 'esperados' : 'eram esperados'} ${R(p.esperado)}` : 'chegou inteiro')}
-    ${numero('Outras entradas', R(p.extra), p.trabalhos > 0 ? `${R(p.trabalhos)} de trabalhos` : 'fora do plano')}
-    ${numero('Saiu', R(p.saiu), p.pontual > 0 ? `com ${R(p.pontual)} pontuais` : 'contas e dia a dia', 'largo')}
-  </section>
-  <section class="tetos" aria-label="Tetos">${p.lista.map(cartaoTeto).join('')}
-    ${p.semTetoN ? `<a class="teto livre" href="#teto-sem-teto"><span class="teto-icone">${desenho('recibo')}</span><span class="teto-nome">Sem teto</span><span class="teto-nota suave">${plural(p.semTetoN, 'lançamento', 'lançamentos')}</span><span class="teto-valor"><b>${R(p.semTeto)}</b></span></a>` : ''}</section>
-  <section class="cartao fontes"><div><h2>Até quando vão os dados</h2>${fontes.length ? `<ul>${fontes.map(([c, d]) => `<li><span>${esc(c.startsWith('Cartão') ? c : `Conta ${c}`)}</span><span class="num">${diaMes(d)}</span></li>`).join('')}</ul>` : '<p class="suave">Nenhum extrato importado ainda.</p>'}
-    <p class="suave">Compras no cartão só aparecem depois que a fatura é importada.</p></div><button class="arco-btn arco-btn-secondary" data-acao="importar">${icone('upload')} Importar extrato ou fatura</button></section>`;
+    <span class="mes-nome ${f ? '' : 'maiuscula'}" aria-live="polite">${nomeMes(ym, f)}</span>
+    <button class="redondo" data-acao="inicio-mes" data-v="1" data-foco="i-prox" aria-label="Próximo mês" ${ym >= C.mesDe(hoje()) ? 'disabled' : ''}>${icone('right')}</button></div>`;
+function inicio() {
+  const ym = inicioYm, atual = ym === C.mesDe(hoje()), p = T.painel(D, ym, hoje()), nome = nomeMes(ym, { month: 'long' });
+  const tetos = p.lista.filter(s => s.teto.ritmo !== 'fixo'), fixas = p.lista.filter(s => s.teto.ritmo === 'fixo'), com = tetos.filter(s => s.teto.valor);
+  const resta = C.r2(com.reduce((t, s) => t + s.teto.valor - s.gasto, 0)), faltam = T.faltamFaturas(D, ym, hoje()), rever = atual ? T.paraRevisar(D, hoje()).length : 0;
+  const frase = !com.length ? 'Quanto cada área pode gastar?' : resta < 0 ? `${nome} passou ${cheio(-resta)} dos tetos` : atual ? `Ainda cabem ${cheio(resta)} em ${nome}` : `${nome} fechou ${cheio(resta)} abaixo dos tetos`;
+  const pior = p.estouradas.slice().sort((a, b) => (b.gasto - b.teto.valor) - (a.gasto - a.teto.valor))[0], fixaAlta = fixas.filter(s => s.estado === 'atencao');
+  const pontos = [
+    faltam.length && ['data-acao="importar" data-foco="p-imp"', 'upload', `Faltam as compras do cartão desde ${diaMes(faltam.map(x => x[1]).sort()[0])}`, 'Importe a fatura para completar o mês'],
+    pior && [`data-ir="teto-${pior.teto.id}" data-acao="ir" data-foco="p-pior"`, 'warning', `${esc(pior.teto.nome)} passou ${cheio(pior.gasto - pior.teto.valor)} do teto`, p.estouradas.length > 1 ? `e mais ${plural(p.estouradas.length - 1, 'categoria passou', 'categorias passaram')}` : 'Veja quando e com o quê'],
+    rever && ['data-ir="revisar" data-acao="ir" data-foco="p-rev"', 'gastos', `${plural(rever, 'compra', 'compras')} para revisar`, 'Diga o que foi lazer e o que foi dia a dia'],
+    !com.length && ['data-ir="ajustes" data-acao="ir" data-foco="p-aj"', 'settings', 'Defina os tetos', 'Eles aparecem aqui com o que resta'],
+    fixaAlta.length && ['data-ir="fixas" data-acao="ir" data-foco="p-fix"', 'warning', `${esc(fixaAlta[0].teto.nome)} veio acima do previsto`, `${cheio(fixaAlta[0].gasto - fixaAlta[0].teto.valor)} a mais`]
+  ].filter(Boolean).slice(0, 3);
+  const quadro = s => {
+    const t = s.teto, sem = T.semDados(D, s, faltam, hoje()), acima = s.estado === 'estourou';
+    return `<a class="quadro ${sem ? 'livre' : s.estado}" data-k="q-${t.id}" href="#teto-${t.id}"><span class="teto-icone">${desenho(t.icone)}</span><span class="quadro-nome">${esc(t.nome)}</span>
+      <span class="quadro-valor">${sem ? 'sem dados' : !t.valor ? cheio(s.gasto) : acima ? `+${cheio(s.gasto - t.valor)}` : cheio(t.valor - s.gasto)}</span><small>${sem ? 'falta a fatura' : !t.valor ? 'gastos' : acima ? 'acima' : atual ? 'restam' : 'sobraram'}</small></a>`;
+  };
+  const somaF = C.r2(fixas.reduce((t, s) => t + s.gasto, 0));
+  return `${avisoDemo()}
+  ${trocaMes(ym)}
+  <h1 class="frase maiuscula">${frase}</h1>
+  <section class="fluxo" aria-label="Dinheiro do mês"><a href="#mov-entrou"><span>Entrou</span><b>${cheio(p.salario + p.extra)}</b>${icone('right')}</a><a href="#mov-saiu"><span>Saiu</span><b>${cheio(p.saiu)}</b>${icone('right')}</a></section>
+  ${pontos.length ? `<section class="cartao pontos" aria-label="Pontos de atenção"><ul>${pontos.map(([attr, i, t, d]) => `<li><button ${attr}><span class="ponto-icone">${icone(i)}</span><span><b>${t}</b><small class="suave">${d}</small></span>${icone('right')}</button></li>`).join('')}</ul></section>` : ''}
+  <section class="quadros" aria-label="Categorias">${tetos.map(quadro).join('')}</section>
+  <a class="cartao linha-fixas fixa" href="#fixas"><span class="teto-icone">${desenho('casa')}</span><span><b>Contas fixas</b><small class="suave">${plural(fixas.length, 'conta', 'contas')}</small></span><span class="num">${cheio(somaF)}</span>${icone('right')}</a>`;
+}
+const voltar = '<a class="voltar" href="#inicio">' + icone('left') + ' Início</a>';
+
+// Contas fixas do mês
+function fixas() {
+  const p = T.painel(D, inicioYm, hoje()), l = p.lista.filter(s => s.teto.ritmo === 'fixo');
+  return `${avisoDemo()}<div class="topo junto">${voltar}${trocaMes(inicioYm, { month: 'short', year: 'numeric' })}</div><h1>Contas fixas</h1>
+  <section class="tetos">${l.map(cartaoTeto).join('') || '<p class="vazio">Nenhuma conta fixa.</p>'}</section>`;
+}
+
+// De onde veio e para onde foi o dinheiro do mês
+let movGrupo = '';
+function mov() {
+  const entrou = movAberto() === 'entrou', ym = inicioYm, itens = G.itensDo(D, [ym]).filter(x => (entrou ? ['renda'] : ['dia', 'contas', 'pontual']).includes(G.grupoCat(x.categoria)));
+  const soma = l => C.r2(l.reduce((t, x) => t + x.valor, 0) * (entrou ? 1 : -1)), chaveDe = x => entrou ? x.categoria : x.conta || 'Sem conta', nomeDe = k => entrou ? G.nomeCat(k) : k.startsWith('Cartão') ? k : `Conta ${k}`;
+  const grupos = [...new Set(itens.map(chaveDe))].map(k => [k, itens.filter(x => chaveDe(x) === k)]).sort((a, b) => soma(b[1]) - soma(a[1]));
+  if (!grupos.some(g => g[0] === movGrupo)) movGrupo = '';
+  const lista = itens.filter(x => !movGrupo || chaveDe(x) === movGrupo), faltam = entrou ? [] : T.faltamFaturas(D, ym, hoje());
+  const dias = itens.map(x => x.data).sort();
+  return `${avisoDemo()}<div class="topo junto">${voltar}${trocaMes(ym, { month: 'short', year: 'numeric' })}</div>
+  <section class="cartao"><h1>${entrou ? 'Entrou' : 'Saiu'}</h1><p class="teto-grande"><b>${R(soma(itens))}</b></p>
+    <p class="suave">${dias.length ? `Entre ${diaMes(dias[0])} e ${diaMes(dias.at(-1))}.` : 'Nada neste mês.'}${faltam.length ? ` Ainda faltam as compras de ${faltam.map(([c, d]) => `${esc(c)} desde ${diaMes(d)}`).join(' e ')}.` : ''}</p>
+    ${grupos.length ? `<ul class="simples grupos-mov">${grupos.map(([k, l]) => `<li><button data-acao="mov-grupo" data-v="${esc(k)}" data-foco="mg-${esc(k)}" aria-pressed="${k === movGrupo}"><span>${esc(nomeDe(k))}<small class="suave">${plural(l.length, 'lançamento', 'lançamentos')}</small></span>${R(soma(l))}</button></li>`).join('')}</ul>` : ''}</section>
+  ${lista.length ? `<section class="cartao"><div class="cartao-topo"><h2>${movGrupo ? esc(nomeDe(movGrupo)) : 'Todos'}</h2>${movGrupo ? '<button class="arco-btn arco-btn-secondary" data-acao="mov-grupo" data-v="">Ver todos</button>' : ''}</div><ul class="lancamentos">${lista.map(x => `<li data-k="${esc(x.id)}"><button data-acao="classificar" data-ym="${x.ym}" data-id="${esc(x.id)}" data-foco="m-${esc(x.id)}">
+    <span class="num suave">${diaMes(x.data)}</span><span><b>${esc(x.desc)}</b><small class="suave">${esc([semana(x.data), G.nomeCat(x.categoria), x.conta].filter(Boolean).join(' · '))}</small></span><span class="direita"><span class="num">${moeda.format(Math.abs(x.valor))}</span></span></button></li>`).join('')}</ul></section>` : ''}`;
+}
+
+// Compras que só a pessoa sabe dizer o que foram
+function revisar() {
+  const l = T.paraRevisar(D, hoje()), dono = c => T.tetosDe(D).find(t => t.cats.includes(c))?.nome || G.nomeCat(c), comida = x => ['restaurantes', 'delivery'].includes(x.categoria);
+  return `${avisoDemo()}<div class="topo junto">${voltar}</div>
+  <div><h1>${l.length ? `${plural(l.length, 'compra', 'compras')} para revisar` : 'Tudo revisado'}</h1><p class="suave">${l.length ? 'Compras acima de R$ 50 que o extrato não explica. Em Outra, dá para ensinar o lugar de uma vez.' : 'Volte aqui depois de importar o próximo extrato.'}</p></div>
+  ${l.length ? `<ul class="revisao">${l.map(x => `<li class="cartao" data-k="r-${esc(x.id)}"><div class="linha"><span><b>${esc(x.desc)}</b><small class="suave">${semana(x.data, 'long')}, ${diaMes(x.data)}</small></span>${R(-x.valor)}</div>
+    <div class="escolhas-rev">${comida(x) ? `<button class="arco-btn arco-btn-secondary" data-acao="rever" data-ym="${x.ym}" data-id="${esc(x.id)}" data-v="lazer">${esc(dono('lazer'))}</button><button class="arco-btn arco-btn-secondary" data-acao="rever" data-ym="${x.ym}" data-id="${esc(x.id)}" data-v="${x.categoria}">${esc(dono(x.categoria))}</button>`
+      : `<button class="arco-btn arco-btn-secondary" data-acao="rever" data-ym="${x.ym}" data-id="${esc(x.id)}" data-v="${x.categoria}">Deixar em ${esc(dono(x.categoria))}</button>`}<button class="arco-btn arco-btn-secondary" data-acao="classificar" data-ym="${x.ym}" data-id="${esc(x.id)}">Outra</button></div></li>`).join('')}</ul>` : ''}`;
 }
 
 const ESTADO = { estourou: 'Estourou', atencao: 'Atenção', ok: '', livre: '' };
@@ -142,6 +186,7 @@ function teto() {
     ${t.ritmo === 'semana' && t.valor ? `<p class="suave">${R(t.valor / 4)} por semana, liberados nos dias 1, 8, 15 e 22.</p>` : ''}
     ${t.auto ? '<p class="suave">Compras que você já parcelou. Elas não contam nos tetos.</p>' : t.previsto ? '<p class="suave">Previsto pelos últimos três meses.</p>' : ''}
     ${t.ritmo === 'bimestre' && t.valor ? `<p class="suave">${R(t.total)} a cada dois meses.${t.ja > 0 ? ` ${R(t.ja)} já saíram em ${mesAntes}.` : ''}</p>` : ''}${t.base != null && t.ritmo !== 'fixo' ? `<p class="suave">O mínimo é ${R(t.base)}. A renda extra de ${mesAntes} pode levar até ${R(T.tetosDe(D).find(x => x.id === t.id).valor)}.</p>` : ''}
+    ${T.semDados(D, s, T.faltamFaturas(D, ym, hoje()), hoje()) ? '<p class="suave">Estas compras costumam ir no cartão, e a fatura deste mês ainda não entrou.</p>' : ''}
     ${t.auto ? botaoSeparar(t.id) : ''}</section>
   ${n ? `<section class="cartao dois"><div class="cartao-topo"><h2>Como o gasto cresceu</h2>${t.valor ? `<span class="legenda"><span><i class="traco"></i>${t.ritmo === 'fixo' ? 'Previsto' : 'Teto'}</span></span>` : ''}</div><svg class="grafico" id="grafico-teto" role="img" aria-label="Gasto acumulado ao longo do mês"></svg></section>` : ''}
   ${h.length > 1 ? `<section class="cartao um"><h2>Últimos meses</h2><ul class="barras curtas">${h.map(x => `<li><span class="suave">${nomeMes(x.ym, { month: 'short' })}/${x.ym.slice(2, 4)}</span><span class="trilho ${x.estado === 'estourou' ? 'passou' : ''}"><i style="width:${Math.max(0, x.gasto / maxH * 100)}%"></i></span>${R(x.gasto)}</li>`).join('')}</ul></section>` : ''}
@@ -337,7 +382,7 @@ function ano() {
 // Plano do mês: o salário paga as fixas e o mínimo dos tetos; a renda extra que já caiu dá a folga
 const botaoSeparar = id => `<button class="arco-btn arco-btn-secondary separar" data-acao="separar" data-v="${id}" data-foco="sep-${id}">${D.ajustes.separadas?.[id] ? 'Voltar a pagar com o salário' : 'Já separei esse dinheiro'}</button>`;
 function planoDoMes() {
-  const p = T.plano(D, hoje()), gasto = p.somaFixas + p.somaTetos, max = Math.max(p.salario, gasto, 1), mes = nomeMes(p.ym, { month: 'long' }), f = p.folga, fa = D.ajustes.folga;
+  const p = T.plano(D, hoje()), gasto = p.somaFixas + p.aporte + p.somaTetos, max = Math.max(p.salario, gasto, 1), mes = nomeMes(p.ym, { month: 'long' }), f = p.folga, fa = D.ajustes.folga;
   const linha = t => {
     const u = t.auto ? null : T.ultimosMeses(D, t, hoje()), bi = t.ritmo === 'bimestre';
     const notas = t.ritmo === 'fixo' ? [t.separado && (t.separado < t.valor ? `${cheio(t.separado)} separados` : 'separado'), t.previsto && !t.separado && 'previsto']
@@ -347,14 +392,49 @@ function planoDoMes() {
     return `<li data-k="pl-${t.id}">${t.auto ? `<a class="linha-plano" href="#teto-parcelas">${dentro}</a>` : `<button data-acao="editar-teto" data-v="${t.id}" data-foco="et-${t.id}">${dentro}</button>`}</li>`;
   };
   return `<section class="cartao plano"><div class="cartao-topo"><h2>Plano de ${mes}</h2><label class="salario">Salário esperado<input class="campo valor-campo" inputmode="decimal" autocomplete="off" data-muda="salario" data-foco="sal" value="${campoValor(D.ajustes.salario)}" placeholder="0,00"></label></div>
-    <dl class="conta-plano"><div><dt>Salário</dt><dd>${R(p.salario)}</dd></div><div class="fixa"><dt><i></i>Contas fixas</dt><dd>− ${R(p.somaFixas)}</dd></div><div class="dos-tetos"><dt><i></i>${f.dif > 0 ? 'Mínimo dos tetos' : 'Tetos'}</dt><dd>− ${R(p.somaTetos)}</dd></div>
+    <dl class="conta-plano ${p.aporte ? 'cinco' : ''}"><div><dt>Salário</dt><dd>${R(p.salario)}</dd></div><div class="fixa"><dt><i></i>Contas fixas</dt><dd>− ${R(p.somaFixas)}</dd></div>${p.aporte ? `<div class="investir"><dt><i></i>Investir</dt><dd>− ${R(p.aporte)}</dd></div>` : ''}<div class="dos-tetos"><dt><i></i>${f.dif > 0 ? 'Mínimo dos tetos' : 'Tetos'}</dt><dd>− ${R(p.somaTetos)}</dd></div>
       <div class="resultado"><dt>${p.sobra < 0 ? 'Falta' : 'Sobra'}</dt><dd class="${p.sobra < 0 ? 'subiu' : 'desceu'}">${R(Math.abs(p.sobra))}</dd></div></dl>
-    <div class="barra-plano" role="img" aria-label="Fixas ${esc(moeda.format(p.somaFixas))} e tetos ${esc(moeda.format(p.somaTetos))}, para um salário de ${esc(moeda.format(p.salario))}"><i class="parte-fixa" style="width:${p.somaFixas / max * 100}%"></i><i class="parte-teto" style="width:${p.somaTetos / max * 100}%"></i>${p.salario && gasto > p.salario ? `<b style="left:${p.salario / max * 100}%"></b>` : ''}</div>
-    <p class="suave">${!p.salario ? 'Preencha o salário para ver quanto cabe nos tetos.' : p.livre <= 0 ? 'As contas fixas já passam do salário.' : `Depois das fixas, cabem ${R(p.livre)} nos tetos.${gasto > p.salario ? ' O traço na barra marca o salário.' : ''}`}${p.semValor ? ` ${p.semValor === 1 ? '1 categoria ainda está sem teto' : `${p.semValor} categorias ainda estão sem teto`}.` : ''}${p.reserva.total > 0 ? ` Deixe ${R(p.reserva.total)} guardados para as parcelas separadas.` : ''}</p></section>
-  <section class="cartao"><div class="cartao-topo"><div><h2>Renda extra</h2><p class="suave">${fa ? `Só entra no plano o que já caiu: até ${fa.parte}% do mês anterior, no máximo ${R(fa.max)}.` : 'Use uma parte do que caiu no mês anterior para dar folga aos tetos. O resto fica para investir.'}</p></div><button class="arco-btn arco-btn-secondary" data-acao="folga">${fa ? 'Editar' : 'Configurar'}</button></div>
-    ${fa ? `<dl class="conta-plano tres"><div><dt>Caiu em ${nomeMes(f.antes, { month: 'long' })}</dt><dd>${R(f.veio)}</dd></div><div><dt>Folga em ${mes}</dt><dd>${R(f.usa)}</dd></div><div class="resultado"><dt>Para investir</dt><dd class="desceu">${R(f.investe)}</dd></div></dl>${f.dif <= 0 ? '<p class="suave">Falta definir o mínimo em pelo menos um teto.</p>' : ''}` : ''}</section>
+    <div class="barra-plano" role="img" aria-label="Fixas ${esc(moeda.format(p.somaFixas))} e tetos ${esc(moeda.format(p.somaTetos))}, para um salário de ${esc(moeda.format(p.salario))}"><i class="parte-fixa" style="width:${p.somaFixas / max * 100}%"></i>${p.aporte ? `<i class="parte-investir" style="width:${p.aporte / max * 100}%"></i>` : ''}<i class="parte-teto" style="width:${p.somaTetos / max * 100}%"></i>${p.salario && gasto > p.salario ? `<b style="left:${p.salario / max * 100}%"></b>` : ''}</div>
+    <p class="suave">${!p.salario ? 'Preencha o salário para ver quanto cabe nos tetos.' : p.livre <= 0 ? 'As contas fixas já passam do salário.' : `Depois das fixas${p.aporte ? ' e do investimento' : ''}, cabem ${R(p.livre)} nos tetos.${gasto > p.salario ? ' O traço na barra marca o salário.' : ''}`}${p.semValor ? ` ${p.semValor === 1 ? '1 categoria ainda está sem teto' : `${p.semValor} categorias ainda estão sem teto`}.` : ''}${p.reserva.total > 0 ? ` Deixe ${R(p.reserva.total)} guardados para as parcelas separadas.` : ''}</p></section>
+${fa ? `<section class="cartao"><div class="cartao-topo"><div><h2>Renda extra</h2><p class="suave">${fa ? `Só entra no plano o que já caiu: até ${fa.parte}% do mês anterior, no máximo ${R(fa.max)}.` : 'Use uma parte do que caiu no mês anterior para dar folga aos tetos. O resto fica para investir.'}</p></div><button class="arco-btn arco-btn-secondary" data-acao="folga">${fa ? 'Editar' : 'Configurar'}</button></div>
+    ${fa ? `<dl class="conta-plano tres"><div><dt>Caiu em ${nomeMes(f.antes, { month: 'long' })}</dt><dd>${R(f.veio)}</dd></div><div><dt>Folga em ${mes}</dt><dd>${R(f.usa)}</dd></div><div class="resultado"><dt>Para investir</dt><dd class="desceu">${R(f.investe)}</dd></div></dl>${f.dif <= 0 ? '<p class="suave">Falta definir o mínimo em pelo menos um teto.</p>' : ''}` : ''}</section>` : `<section class="cartao"><h2>Renda extra</h2><p class="suave">Não entra no salário. Tudo o que cai vai para as metas e os investimentos.</p>
+    <dl class="conta-plano tres">${T.rendaExtra(D, hoje()).map(x => `<div><dt class="maiuscula">${nomeMes(x.ym, { month: 'long' })}</dt><dd>${cheio(x.valor)}</dd></div>`).join('')}</dl></section>`}
+  ${metasDoPlano()}
+  ${livrePorMes(p)}
   <section class="cartao fixa"><div class="cartao-topo"><div><h2>Contas fixas</h2><p class="suave">${R(p.somaFixas)} por mês saem do salário</p></div><button class="arco-btn arco-btn-secondary" data-acao="editar-teto" data-v="" data-tipo="fixo">${icone('plus')} Nova fixa</button></div><ul class="simples">${p.fixas.map(linha).join('')}</ul></section>
   <section class="cartao"><div class="cartao-topo"><div><h2>Tetos</h2><p class="suave">${R(p.somaTetos)} por mês${f.dif > 0 ? `, ou ${R(p.somaTetos + f.dif)} com a folga inteira` : ''}. A média é dos últimos três meses, sem as parcelas.</p></div><button class="arco-btn arco-btn-secondary" data-acao="editar-teto" data-v="" data-tipo="mes">${icone('plus')} Novo teto</button></div><ul class="simples">${p.tetos.map(linha).join('')}</ul></section>`;
+}
+function metasDoPlano() {
+  const l = D.ajustes.objetivos || [];
+  return `<section class="cartao"><div class="cartao-topo"><div><h2>Metas</h2><p class="suave">${l.length ? `Faltam ${cheio(l.reduce((t, o) => t + Math.max(0, o.valor - o.guardado), 0))} no total` : 'Junte para algo específico com a renda extra.'}</p></div><button class="arco-btn arco-btn-secondary" data-acao="meta" data-v="">${icone('plus')} Nova meta</button></div>
+    ${l.length ? `<ul class="simples metas">${l.map(o => { const pc = Math.min(100, o.guardado / o.valor * 100); return `<li><button data-acao="meta" data-v="${o.id}" data-foco="mt-${o.id}"><span class="teto-icone">${desenho(o.icone)}</span><span class="meta-corpo"><span class="linha"><b>${esc(o.nome)}</b><span class="num">${cheio(o.guardado)} <span class="suave">de ${cheio(o.valor)}</span></span></span>
+      <span class="teto-barra"><i style="width:${pc}%"></i></span><small class="suave">${o.guardado >= o.valor ? 'Pronta' : `Faltam ${cheio(o.valor - o.guardado)}`}</small></span></button></li>`; }).join('')}</ul>` : ''}</section>`;
+}
+function livrePorMes(p) {
+  if (!p.salario) return '';
+  const l = T.projecao(D, hoje()), max = Math.max(...l.map(x => x.livre), 1);
+  return `<section class="cartao"><h2>Livre para gastar por mês</h2><p class="suave">O que sobra do salário depois das contas fixas. Muda quando uma parcela acaba ou um gasto novo começa.</p>
+    <ul class="barras curtas livres">${l.map(x => `<li><span class="suave">${nomeMes(x.ym, { month: 'short' })}/${x.ym.slice(2, 4)}</span><span class="trilho ${x.livre < 0 ? 'passou' : ''}"><i style="width:${Math.max(0, x.livre / max * 100)}%"></i></span><span class="num">${cheio(x.livre)}</span></li>`).join('')}</ul>
+    ${p.futuras.length ? `<h3>Começam depois</h3><ul class="simples">${p.futuras.map(t => `<li class="${t.ritmo === 'fixo' ? 'fixa' : ''}"><button data-acao="editar-teto" data-v="${t.id}" data-foco="et-${t.id}"><span class="teto-linha"><span class="teto-icone">${desenho(t.icone)}</span><span>${esc(t.nome)}<small class="suave">a partir de ${nomeMes(t.inicio)}</small></span></span><span class="direita">${R(t.valor || 0)}</span></button></li>`).join('')}</ul>` : ''}</section>`;
+}
+function editarMeta(id) {
+  const l = D.ajustes.objetivos || [], o = l.find(x => x.id === id);
+  abrir(o ? 'Editar meta' : 'Nova meta', `<form style="display:grid;gap:16px"><label>Nome<input class="campo" name="nome" maxlength="40" required value="${esc(o?.nome)}"></label>
+    <label>Quanto custa<input class="campo valor-campo" style="text-align:left" name="valor" inputmode="decimal" autocomplete="off" required value="${campoValor(o?.valor)}" placeholder="0,00"></label>
+    <label>Quanto já guardei<input class="campo valor-campo" style="text-align:left" name="guardado" inputmode="decimal" autocomplete="off" value="${campoValor(o?.guardado || null)}" placeholder="0,00"></label>
+    <fieldset><legend>Ícone</legend><div class="icones">${Object.keys(DESENHOS).map(i => `<label><input type="radio" name="icone" value="${i}" ${(o?.icone || 'cofre') === i ? 'checked' : ''}><span class="teto-icone">${desenho(i)}</span><span class="so-leitor">${i}</span></label>`).join('')}</div></fieldset>
+    <div class="rodape">${o ? '<button type="button" class="arco-btn arco-btn-secondary esquerda" id="tirar">Excluir</button>' : ''}<button class="arco-btn arco-btn-primary">Salvar</button></div></form>`);
+  const f = janela.querySelector('form'), gravar = n => { janela.close(); gravarAjustes({ ...D.ajustes, objetivos: n }); };
+  f.onsubmit = e => {
+    e.preventDefault();
+    const valor = C.lerValor(f.valor.value), guardado = C.lerValor(f.guardado.value), nome = f.nome.value.trim();
+    if (!nome) return f.nome.classList.add('erro');
+    if (!(valor > 0)) return f.valor.classList.add('erro');
+    if (guardado === undefined || guardado < 0) return f.guardado.classList.add('erro');
+    const n = { id: o?.id || T.novoIdTeto(nome, l.map(x => x.id)), nome, valor, guardado: guardado || 0, icone: f.icone.value };
+    gravar(o ? l.map(x => x === o ? n : x) : [...l, n]);
+  };
+  janela.querySelector('#tirar')?.addEventListener('click', () => { const antes = D.ajustes; gravar(l.filter(x => x !== o)); avisar(`${o.nome} excluída`, () => gravarAjustes(antes)); });
 }
 function editarFolga() {
   const a = D.ajustes.folga;
@@ -592,12 +672,13 @@ function editarParcela(i) {
 function editarTeto(id, tipo) {
   const tetos = T.tetosDe(D), t = tetos.find(x => x.id === id), dono = c => tetos.find(x => x !== t && x.cats.includes(c));
   const opcoes = Object.keys(G.CATEGORIAS).filter(c => ['dia', 'contas', 'pontual'].includes(G.grupoCat(c)));
-  const ritmo = t?.ritmo || tipo || 'mes', u = t && T.ultimosMeses(D, t, hoje()), p = T.plano(D, hoje()), sep = !!D.ajustes.separadas?.[id], peso = (v, b, rt) => (b ?? v ?? 0) / (rt === 'bimestre' ? 2 : 1), ft = p.fixas.find(x => x.id === id), contado = ft ? (ft.valor || 0) - ft.separado : t ? peso(t.valor, t.base, t.ritmo) : 0;
+  const ritmo = t?.ritmo || tipo || 'mes', u = t && T.ultimosMeses(D, t, hoje()), p = T.plano(D, hoje()), sep = !!D.ajustes.separadas?.[id], peso = (v, b, rt) => (b ?? v ?? 0) / (rt === 'bimestre' ? 2 : 1), ft = p.fixas.find(x => x.id === id), contado = t?.inicio > p.ym ? 0 : ft ? (ft.valor || 0) - ft.separado : t ? peso(t.valor, t.base, t.ritmo) : 0;
   abrir(t ? (ritmo === 'fixo' ? 'Editar conta fixa' : 'Editar teto') : ritmo === 'fixo' ? 'Nova conta fixa' : 'Novo teto', `<form style="display:grid;gap:16px"><label>Nome<input class="campo" name="nome" maxlength="40" required value="${esc(t?.nome)}"></label>
     <label><span id="rotulo">Valor por mês</span><input class="campo valor-campo" style="text-align:left" name="valor" inputmode="decimal" autocomplete="off" value="${campoValor(t?.valor)}" placeholder="${ritmo === 'fixo' ? 'Vazio: usa o previsto' : 'Vazio: só acompanha'}"></label>
     ${u?.meses.length ? `<div class="historico-teto">${u.meses.map(m => `<span><small class="suave">${nomeMes(m.ym, { month: 'short' })}</small>${R(m.valor)}</span>`).join('')}<button type="button" class="arco-btn arco-btn-secondary" id="usar-media">Usar a média</button></div>` : ''}
     <label class="so-teto">Mínimo, quando não cair renda extra<input class="campo valor-campo" style="text-align:left" name="base" inputmode="decimal" autocomplete="off" value="${campoValor(t?.base)}" placeholder="Vazio: o teto não muda"></label>
     <label class="marcado so-fixa"><input type="checkbox" name="separado" ${sep ? 'checked' : ''}><span>Já separei esse dinheiro<small class="suave">A conta continua na lista, mas não sai do salário.</small></span></label>
+    <label>Começa em<input class="campo" type="month" name="inicio" value="${esc(t?.inicio)}" placeholder="2027-10"><small class="suave">Deixe vazio se já vale.</small></label>
     <p class="efeito" aria-live="polite"></p>
     <fieldset><legend>Tipo</legend>${Object.entries(T.RITMOS).map(([v, [n, d]]) => `<label class="marcado"><input type="radio" name="ritmo" value="${v}" ${ritmo === v ? 'checked' : ''}><span>${n}<small class="suave">${d}</small></span></label>`).join('')}</fieldset>
     <fieldset><legend>Ícone</legend><div class="icones">${Object.keys(DESENHOS).map(i => `<label><input type="radio" name="icone" value="${i}" ${(t?.icone || 'recibo') === i ? 'checked' : ''}><span class="teto-icone">${desenho(i)}</span><span class="so-leitor">${i}</span></label>`).join('')}</div></fieldset>
@@ -608,7 +689,7 @@ function editarTeto(id, tipo) {
   const efeito = () => {
     const rt = f.ritmo.value, fx = rt === 'fixo', v = C.lerValor(f.valor.value), b = fx ? null : C.lerValor(f.base.value);
     f.querySelector('.so-teto').hidden = fx; f.querySelector('.so-fixa').hidden = !fx; f.querySelector('#rotulo').textContent = rt === 'bimestre' ? 'Valor a cada dois meses' : 'Valor por mês';
-    const custo = fx ? (f.separado.checked ? 0 : v || (u?.meio > 0 ? u.meio : 0)) : peso(v, v && b < v ? b : null, rt), sobra = C.r2(p.sobra + contado - custo);
+    const custo = f.inicio.value > p.ym ? 0 : fx ? (f.separado.checked ? 0 : v || (u?.meio > 0 ? u.meio : 0)) : peso(v, v && b < v ? b : null, rt), sobra = C.r2(p.sobra + contado - custo);
     f.querySelector('.efeito').innerHTML = v === undefined || b === undefined || !p.salario ? '' : sobra < 0 ? `Com este valor, <b class="subiu">faltam ${R(-sobra)}</b> no plano do mês.` : `Com este valor, <b class="desceu">sobram ${R(sobra)}</b> no plano do mês.`;
   };
   f.addEventListener('input', efeito); efeito();
@@ -622,7 +703,7 @@ function editarTeto(id, tipo) {
     let cats = [...f.querySelectorAll('[name=cats]:checked')].map(i => i.value), categorias = { ...D.ajustes.categorias };
     const novoId = t?.id || T.novoIdTeto(nome, [...tetos.map(x => x.id), 'sem-teto', 'parcelas']);
     if (!cats.length) { categorias[`x-${novoId}`] = nome; cats = [`x-${novoId}`]; }
-    const novo = { id: novoId, nome, valor: valor || null, ritmo: f.ritmo.value, icone: f.icone.value, cats, ...(base != null && base < valor ? { base } : {}) }, outros = x => ({ ...x, cats: x.cats.filter(c => !cats.includes(c)) });
+    const novo = { id: novoId, nome, valor: valor || null, ritmo: f.ritmo.value, icone: f.icone.value, cats, ...(/^\d{4}-(0[1-9]|1[0-2])$/.test(f.inicio.value) ? { inicio: f.inicio.value } : {}), ...(base != null && base < valor ? { base } : {}) }, outros = x => ({ ...x, cats: x.cats.filter(c => !cats.includes(c)) });
     const separadas = { ...D.ajustes.separadas }; if (!fx || !f.separado.checked) delete separadas[novoId]; else separadas[novoId] ||= C.mesDe(hoje());
     janela.close();
     gravarAjustes({ ...D.ajustes, categorias, separadas, tetos: t ? tetos.map(x => x === t ? novo : outros(x)) : [...tetos.map(outros), novo] });
@@ -663,7 +744,11 @@ const acoes = {
   classificar: b => classificar(b.dataset.ym, b.dataset.id),
   'editar-teto': b => editarTeto(b.dataset.v, b.dataset.tipo),
   folga: editarFolga,
+  meta: b => editarMeta(b.dataset.v),
   separar: b => { const s = { ...D.ajustes.separadas }; if (s[b.dataset.v]) delete s[b.dataset.v]; else s[b.dataset.v] = C.mesDe(hoje()); gravarAjustes({ ...D.ajustes, separadas: s }); },
+  ir: b => { location.hash = '#' + b.dataset.ir; },
+  'mov-grupo': b => { movGrupo = b.dataset.v === movGrupo ? '' : b.dataset.v; desenhar(); },
+  rever: b => { const { ym, id, v } = b.dataset; gravarCategorias(ym, { [id]: v }); desenhar(); avisar(G.nomeCat(v), () => { gravarCategorias(ym, { [id]: null }); desenhar(); }); },
   'ordem-teto': b => { ordemTeto = b.dataset.v; desenhar(); },
   'inicio-mes': b => { inicioYm = C.somaMes(inicioYm, +b.dataset.v); desenhar(); },
   parcela: b => editarParcela(b.dataset.v == null ? -1 : +b.dataset.v),
@@ -693,6 +778,7 @@ const acoes = {
 };
 
 const mudancas = {
+  aporte: i => { const v = C.lerValor(i.value); if (v === undefined) return i.classList.add('erro'); gravarAjustes({ ...D.ajustes, aporte: v || null }); },
   salario: i => { const v = C.lerValor(i.value); if (v === undefined) return i.classList.add('erro'); gravarAjustes({ ...D.ajustes, salario: v || null }); },
   valor: i => {
     const v = C.lerValor(i.value);
@@ -758,9 +844,12 @@ function lerArquivo(texto, fatura) {
     if (a.tetos) novo.ajustes.tetos = T.validarTetos(a.tetos, extras);
     if (a.categorias) novo.ajustes.categorias = extras;
     if (a.salario > 0) novo.ajustes.salario = C.r2(a.salario);
+    if (a.aporte >= 0) novo.ajustes.aporte = C.r2(a.aporte) || null;
+    if (a.objetivos) novo.ajustes.objetivos = T.validarObjetivos(a.objetivos);
     if (T.validarFolga(a.folga)) novo.ajustes.folga = T.validarFolga(a.folga);
     if (a.separadas) novo.ajustes.separadas = T.validarSeparadas(a.separadas);
     novo.trocarPlano = !!x.trocarPlano && !!novo.ajustes.tetos?.length;
+    if (novo.trocarPlano) { novo.ajustes.folga ??= null; novo.ajustes.separadas ??= {}; novo.ajustes.aporte ??= null; }
     novo.trocas = (x.trocas || []).filter(t => /^\d{4}-\d\d$/.test(t.ym) && /^[\w-]{1,60}$/.test(t.id) && G.CATEGORIAS[t.para]);
     if (a.parcelamentos) novo.ajustes.parcelamentos = G.validarParcelamentos(a.parcelamentos);
   } else {
@@ -805,7 +894,7 @@ async function lerPdf(arq) {
   return lerArquivo('', G.faturaInter(linhas));
 }
 function prepararImportacao(novo) {
-  const base = demonstracao && D.ficticio ? { meses: {}, extratos: {}, ajustes: { fixas: [], metodos: D.ajustes.metodos, regras: [], metas: {}, faturas: {}, parcelamentos: [], tetos: [], categorias: {}, salario: null, folga: null, separadas: {} } } : D;
+  const base = demonstracao && D.ficticio ? { meses: {}, extratos: {}, ajustes: { fixas: [], metodos: D.ajustes.metodos, regras: [], metas: {}, faturas: {}, parcelamentos: [], tetos: [], categorias: {}, salario: null, folga: null, separadas: {}, aporte: null, objetivos: [] } } : D;
   const salvos = C.salvos(base);
   if (novo.completar) {
     novo.meses = Object.fromEntries(Object.entries(novo.meses).filter(([m]) => !salvos.includes(m)));
@@ -816,8 +905,10 @@ function prepararImportacao(novo) {
     n.metas = { ...n.metas, ...b.metas };
     n.faturas = { ...b.faturas, ...n.faturas };
     n.categorias = { ...n.categorias, ...b.categorias };
+    if (b.objetivos?.length) delete n.objetivos;
     if (!novo.trocarPlano) {
     if (b.folga) delete n.folga;
+    if (b.aporte) delete n.aporte;
     n.separadas = { ...n.separadas, ...b.separadas };
     if (b.tetos?.length && n.tetos) n.tetos = T.juntarTetos(b.tetos, n.tetos);
     if (b.salario) delete n.salario;
@@ -832,11 +923,11 @@ function prepararImportacao(novo) {
   novo.ajustes = { ...base.ajustes, ...novo.ajustes };
   if (!novo.ajustes.metodos.length) novo.ajustes.metodos = D.ajustes.metodos;
   const ms = Object.keys(novo.meses).sort(), es = Object.keys(novo.extratos).sort();
-  const tamanho = a => ['regras', 'parcelamentos', 'fixas', 'tetos'].reduce((t, k) => t + (a[k]?.length || 0), 0) + Object.keys(a.faturas || {}).length + Object.keys(a.metas || {}).length + Object.keys(a.categorias || {}).length + (a.tetos || []).filter(t => t.valor).length + (a.salario ? 1 : 0);
+  const tamanho = a => ['regras', 'parcelamentos', 'fixas', 'tetos', 'objetivos'].reduce((t, k) => t + (a[k]?.length || 0), 0) + Object.keys(a.faturas || {}).length + Object.keys(a.metas || {}).length + Object.keys(a.categorias || {}).length + (a.tetos || []).filter(t => t.valor).length + (a.salario ? 1 : 0);
   // Troca de categoria pedida pelo arquivo: só vale se ninguém mexeu naquele lançamento.
   const trocas = (novo.trocas || []).filter(t => (novo.extratos[t.ym]?.itens[t.id] || base.extratos[t.ym]?.itens[t.id])?.cat === t.de);
   const ajustesNovos = novo.completar && tamanho(novo.ajustes) > tamanho(base.ajustes);
-  const doPlano = a => JSON.stringify([a.tetos, a.salario, a.folga, Object.entries(a.separadas || {}).sort()].map(x => Array.isArray(x) ? x.map(y => y && !Array.isArray(y) && typeof y === 'object' ? Object.entries(y).sort() : y) : x && typeof x === 'object' ? Object.entries(x).sort() : x));
+  const doPlano = a => JSON.stringify([a.tetos, a.salario, a.folga, a.aporte, Object.entries(a.separadas || {}).sort()].map(x => Array.isArray(x) ? x.map(y => y && !Array.isArray(y) && typeof y === 'object' ? Object.entries(y).sort() : y) : x && typeof x === 'object' ? Object.entries(x).sort() : x));
   const mudaPlano = novo.trocarPlano && doPlano(novo.ajustes) !== doPlano(base.ajustes);
   if (!ms.length && !novos && novo.completar && !ajustesNovos && !trocas.length && !mudaPlano) return avisar('Tudo o que está neste arquivo já foi importado.');
   const nf = Object.keys(novo.ajustes.faturas || {}).filter(k => !base.ajustes.faturas?.[k]).length;

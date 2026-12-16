@@ -50,7 +50,7 @@ export function folga(D, ym) {
 /** Tetos prontos para um mês: fixas previstas, folga da renda extra, parcelas e o que já foi gasto no bimestre. */
 export function completos(D, ym, hoje) {
   const { fator } = folga(D, ym), manuais = D.ajustes.parcelamentos || [];
-  const l = tetosDe(D).filter(t => t.ritmo !== 'fixo' || !manuais.some(p => simples(p.nome) === simples(t.nome) && ym > p.ultima)).map(t => {
+  const l = tetosDe(D).filter(t => !(t.inicio > ym)).filter(t => t.ritmo !== 'fixo' || !manuais.some(p => simples(p.nome) === simples(t.nome) && ym > p.ultima)).map(t => {
     if (t.ritmo === 'fixo') {
       if (t.valor) return t;
       const { meio } = ultimosMeses(D, t, hoje);
@@ -76,13 +76,22 @@ export function reserva(D, desde) {
   return { lista, total: r2(lista.reduce((t, x) => t + x.valor * x.faltam, 0)) };
 }
 
+const fixasDe = (D, ym, hoje) => completos(D, ym, hoje).filter(t => t.ritmo === 'fixo').map(t => ({ ...t, separado: t.auto ? t.separado : D.ajustes.separadas?.[t.id] ? t.valor || 0 : 0 }));
+const pesoFixas = l => r2(l.reduce((s, t) => s + (t.valor || 0) - t.separado, 0));
+
+/** Quanto do salário fica livre depois das fixas em cada um dos próximos meses. */
+export const projecao = (D, hoje, n = 12) => Array.from({ length: n }, (_, i) => somaMes(mesDe(hoje), i + 1)).map(ym => ({ ym, livre: r2((D.ajustes.salario || 0) - pesoFixas(fixasDe(D, ym, hoje))) }));
+
+/** Renda extra dos três últimos meses, contando o atual. */
+export const rendaExtra = (D, hoje) => [-2, -1, 0].map(i => somaMes(mesDe(hoje), i)).map(ym => ({ ym, valor: r2(itensDo(D, [ym]).filter(x => x.categoria === 'trabalhos').reduce((s, x) => s + x.valor, 0)) }));
+
 /** A conta do plano no próximo mês: salário, menos as fixas, menos o mínimo de cada teto. */
 export function plano(D, hoje) {
-  const ym = somaMes(mesDe(hoje), 1), l = completos(D, ym, hoje), salario = D.ajustes.salario || 0, sep = D.ajustes.separadas || {};
-  const fixas = l.filter(t => t.ritmo === 'fixo').map(t => ({ ...t, separado: t.auto ? t.separado : sep[t.id] ? t.valor || 0 : 0 })).sort((a, b) => (b.valor || 0) - (a.valor || 0));
-  const tetos = tetosDe(D).filter(t => t.ritmo !== 'fixo');
-  const somaFixas = r2(fixas.reduce((s, t) => s + (t.valor || 0) - t.separado, 0)), somaTetos = r2(tetos.reduce((s, t) => s + minimo(t), 0));
-  return { ym, fixas, tetos, somaFixas, somaTetos, salario, livre: r2(salario - somaFixas), sobra: r2(salario - somaFixas - somaTetos), semValor: tetos.filter(t => !t.valor).length, folga: folga(D, ym), reserva: reserva(D, ym) };
+  const ym = somaMes(mesDe(hoje), 1), salario = D.ajustes.salario || 0;
+  const fixas = fixasDe(D, ym, hoje).sort((a, b) => (b.valor || 0) - (a.valor || 0));
+  const tetos = tetosDe(D).filter(t => t.ritmo !== 'fixo' && !(t.inicio > ym)), futuras = tetosDe(D).filter(t => t.inicio > ym);
+  const somaFixas = pesoFixas(fixas), somaTetos = r2(tetos.reduce((s, t) => s + minimo(t), 0)), aporte = D.ajustes.aporte || 0;
+  return { ym, fixas, tetos, futuras, somaFixas, somaTetos, salario, aporte, livre: r2(salario - somaFixas - aporte), sobra: r2(salario - somaFixas - aporte - somaTetos), semValor: tetos.filter(t => !t.valor).length, folga: folga(D, ym), reserva: reserva(D, ym) };
 }
 
 export const semanaDe = dia => Math.min(4, Math.floor((dia - 1) / 7) + 1);
@@ -140,6 +149,7 @@ export function mesmaConta(D, ym) {
 }
 
 /** Junta os tetos de um arquivo aos que já existem: só preenche o que falta, nunca troca um valor definido. */
+export const validarObjetivos = l => (l || []).filter(o => typeof o?.nome === 'string' && o.nome.trim() && o.valor > 0).slice(0, 30).map((o, i) => ({ id: /^[a-z0-9-]{1,40}$/.test(o.id) ? o.id : `meta-${i}`, nome: o.nome.trim().slice(0, 40), icone: DESENHOS[o.icone] ? o.icone : 'cofre', valor: r2(o.valor), guardado: o.guardado > 0 ? r2(o.guardado) : 0 }));
 export const validarFolga = f => f && f.max > 0 && f.parte > 0 && f.parte <= 100 ? { parte: f.parte, max: r2(f.max) } : null;
 export const validarSeparadas = s => Object.fromEntries(Object.entries(s || {}).filter(([k, m]) => /^[a-z0-9-]{1,40}$/.test(k) && /^\d{4}-\d\d$/.test(m)));
 export const juntarTetos = (meus, novos) => {
@@ -147,6 +157,25 @@ export const juntarTetos = (meus, novos) => {
   return [...meus.map(t => t.valor == null && por[t.id]?.valor ? { ...t, valor: por[t.id].valor, ritmo: por[t.id].ritmo } : t),
     ...novos.filter(t => !nomes.has(t.id)).map(t => ({ ...t, cats: t.cats.filter(c => !meus.some(m => m.cats.includes(c))) })).filter(t => t.cats.length)];
 };
+
+/** Cartões cujas compras deste mês ainda não entraram, com o último dia que aparece na fatura. */
+export function faltamFaturas(D, ym, hoje) {
+  const [a, m] = ym.split('-').map(Number), p = n => String(n).padStart(2, '0'), atual = ym === mesDe(hoje);
+  const ate = `${ym}-${p(atual ? hoje.getDate() : new Date(a, m, 0).getDate() - 3)}`;
+  return atualizacao(D).filter(([c, d]) => c.startsWith('Cartão') && d < ate);
+}
+
+/** Verdadeiro quando este teto costuma ser gasto no cartão e o mês ainda não tem a fatura. */
+export function semDados(D, s, faltam, hoje) {
+  if (!faltam.length || s.itens.length) return false;
+  const cartoes = new Set(faltam.map(x => x[0])), atual = mesDe(hoje);
+  const antes = gastosDo(s.teto, itensDo(D, Object.keys(D.extratos || {}).filter(m => m < atual).sort().slice(-3)));
+  return s.teto.auto || antes.filter(x => cartoes.has(x.conta)).length > antes.length / 2;
+}
+
+/** Compras deste mês e do anterior que o app não tem como classificar sozinho. Ficam de fora as de até R$ 50 e os lugares que já têm regra. */
+export const paraRevisar = (D, hoje) => itensDo(D, [mesDe(hoje), somaMes(mesDe(hoje), -1)].filter(m => D.extratos?.[m]))
+  .filter(x => !x.cat && !x.parcela && x.valor < -50 && ['restaurantes', 'delivery', 'outros', 'pessoas'].includes(x.categoria) && !(D.ajustes.regras || []).some(r => r.texto === simples(x.desc)));
 
 /** Até que dia vai o que foi importado de cada conta e cartão. */
 export function atualizacao(D) {
@@ -165,6 +194,6 @@ export const validarCategorias = x => Object.fromEntries(Object.entries(x || {})
 export function validarTetos(l, extras = {}) {
   const usadas = new Set(), ids = new Set();
   return (l || []).filter(t => t && /^[a-z0-9-]{1,40}$/.test(t.id) && !ids.has(t.id) && ids.add(t.id) && typeof t.nome === 'string' && t.nome.trim()).map(t => ({
-    id: t.id, nome: t.nome.trim().slice(0, 40), icone: DESENHOS[t.icone] ? t.icone : 'recibo', ritmo: RITMOS[t.ritmo] ? t.ritmo : 'mes', valor: t.valor > 0 ? r2(t.valor) : null, ...(t.ritmo !== 'fixo' && t.base >= 0 && t.base < t.valor ? { base: r2(t.base) } : {}),
+    id: t.id, nome: t.nome.trim().slice(0, 40), icone: DESENHOS[t.icone] ? t.icone : 'recibo', ritmo: RITMOS[t.ritmo] ? t.ritmo : 'mes', valor: t.valor > 0 ? r2(t.valor) : null, ...(t.ritmo !== 'fixo' && t.base >= 0 && t.base < t.valor ? { base: r2(t.base) } : {}), ...(/^\d{4}-(0[1-9]|1[0-2])$/.test(t.inicio) ? { inicio: t.inicio } : {}),
     cats: (t.cats || []).filter(c => (CATEGORIAS[c] || extras[c]) && !usadas.has(c) && usadas.add(c)) }));
 }
