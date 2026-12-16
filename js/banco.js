@@ -3,7 +3,7 @@ import { FIREBASE } from './config.js';
 import { dadosDemo } from './demo.js';
 
 const VERSAO = '13.4.0';
-export const AJUSTES_PADRAO = { fixas: [], metodos: ['Inter', 'Nubank', 'Boleto', 'Pix'], regras: [], metas: {}, faturas: {}, parcelamentos: [], tetos: [], categorias: {}, salario: null };
+export const AJUSTES_PADRAO = { fixas: [], metodos: ['Inter', 'Nubank', 'Boleto', 'Pix'], regras: [], metas: {}, faturas: {}, parcelamentos: [], tetos: [], categorias: {}, salario: null, folga: null, separadas: {} };
 export const demonstracao = !FIREBASE;
 
 /**
