@@ -1,0 +1,6 @@
+backup-contas*.json
+historico-contas*.json
+.DS_Store
+meus-dados*.json
+*.ofx
+*.csv

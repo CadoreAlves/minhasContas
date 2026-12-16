@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Minhas contas</title>
-<meta name="claude:search" content="Controle de contas do mês em português. A pessoa marca contas como pagas, escolhe a forma de pagamento e vê o quanto cada gasto subiu ou desceu. Tem painel de início, lista do mês, visão do ano e ajustes, com o visual do Arco Design em azul e branco.">
+<meta name="claude:search" content="Controle de contas do mês em português. A pessoa marca contas como pagas, escolhe a forma de pagamento e vê o quanto cada gasto subiu ou desceu. Também importa o extrato do banco e separa os gastos por categoria. Tem painel de início, lista do mês, gastos, visão do ano e ajustes, com o visual do Arco Design em azul e branco.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
@@ -16,6 +16,7 @@
 <body>
 <div id="app"><p class="abrindo">Abrindo suas contas...</p></div>
 <dialog id="janela" class="janela"></dialog>
+<input type="file" id="arquivo" accept=".ofx,.csv,.json,application/json,text/csv" hidden>
 <div id="avisos" class="avisos" role="status" aria-live="polite"></div>
 <script type="module" src="js/app.js"></script>
 </body>

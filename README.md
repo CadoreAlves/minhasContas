@@ -24,7 +24,7 @@ A `apiKey` pode ficar pública: ela só identifica o projeto.
 
 ## 3. Trazer o histórico
 
-Em **Ajustes > Importar**, escolha o seu arquivo de histórico ou de backup.
+Em **Ajustes > Importar**, escolha o seu arquivo de histórico ou de backup. Para os gastos, importe em **Gastos** o extrato da conta (OFX de qualquer banco ou CSV do Inter). Importar o mesmo período de novo não duplica nada.
 
 ## 4. Pôr no celular
 
@@ -43,6 +43,7 @@ Abrir o `index.html` com dois cliques não funciona, porque o navegador bloqueia
 | `js/config.js` | Nome do site e dados do Firebase |
 | `js/app.js` | Telas e interações |
 | `js/calculo.js` | Regras: fixa, recorrente, novidade, variação |
+| `js/gastos.js` | Leitura do extrato e categorias. Suas regras pessoais ficam no banco, não aqui. |
 | `js/banco.js` | Login e gravação |
 | `js/demo.js` | Dados fictícios do modo demonstração |
 

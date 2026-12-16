@@ -120,13 +120,13 @@ export function validar(x) {
     Object.entries(m.contas || {}).forEach(([id, c], i) => {
       if (!/^[\w-]{1,40}$/.test(id) || typeof c.nome !== 'string' || !c.nome.trim() || !num(c.valor ?? null)) erro(`Conta inválida em ${ym}.`);
       contas[id] = { nome: c.nome.trim().slice(0, 80), valor: c.valor ?? null, pago: c.pago === true, metodo: c.metodo ? String(c.metodo).slice(0, 40) : null,
-        pagoEm: c.pagoEm && !isNaN(new Date(c.pagoEm)) ? new Date(c.pagoEm).toISOString() : null, ordem: Number.isFinite(c.ordem) ? c.ordem : i };
+        pagoEm: /^\d{4}-\d\d-\d\d$/.test(c.pagoEm) ? c.pagoEm : c.pagoEm && !isNaN(new Date(c.pagoEm)) ? new Date(c.pagoEm).toISOString() : null, ordem: Number.isFinite(c.ordem) ? c.ordem : i };
     });
     meses[ym] = { contas };
   }
   const a = x.ajustes || {};
   return { meses, ajustes: {
-    fixas: (a.fixas || []).filter(f => f && typeof f.nome === 'string' && f.nome.trim() && num(f.valor ?? null)).map(f => ({ nome: f.nome.trim().slice(0, 80), valor: f.valor ?? null })),
-    metodos: (a.metodos || []).filter(m => typeof m === 'string' && m.trim()).map(m => m.trim().slice(0, 40))
+    ...(a.fixas && { fixas: a.fixas.filter(f => f && typeof f.nome === 'string' && f.nome.trim() && num(f.valor ?? null)).map(f => ({ nome: f.nome.trim().slice(0, 80), valor: f.valor ?? null })) }),
+    ...(a.metodos && { metodos: a.metodos.filter(m => typeof m === 'string' && m.trim()).map(m => m.trim().slice(0, 40)) })
   } };
 }

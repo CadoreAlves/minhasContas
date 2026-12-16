@@ -152,6 +152,41 @@ select.campo option { background: var(--color-bg-5); }
 .matriz .previsto { color: var(--color-text-3); }
 .matriz tfoot th, .matriz tfoot td { font-weight: 700; border-bottom: 0; }
 
+/* Gastos */
+h3 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--color-text-2); }
+.cartao h3 { display: flex; justify-content: space-between; padding: 16px 0 4px; }
+.cartao .cartao-topo + h3 { padding-top: 0; }
+.categorias button, .simples button, .lancamentos button { width: 100%; border: 0; background: none; text-align: left; cursor: pointer; border-radius: var(--border-radius-small); }
+.categorias button { display: block; padding: 8px; margin: 0 -8px; width: calc(100% + 16px); }
+.categorias button:hover, .simples button:hover, .lancamentos button:hover { background: var(--color-fill-1); }
+.categorias [aria-pressed='true'], .simples [aria-pressed='true'] { background: var(--color-primary-light-1); }
+.categorias .linha, .simples button { display: flex; justify-content: space-between; gap: 12px; }
+.categorias .linha:first-child { font-weight: 600; }
+.categorias .suave { font-size: 13px; }
+.categorias .trilho { display: block; margin: 4px 0; }
+.trilho.passou i { background: rgb(var(--danger-6)); }
+.simples button { align-items: center; min-height: 44px; padding: 6px 8px; margin: 0 -8px; width: calc(100% + 16px); }
+.simples small { display: block; font-size: 13px; }
+.pilha { display: grid; gap: 16px; align-content: start; }
+.lancamentos { margin-top: 4px; }
+.lancamentos button { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 10px 0; border-radius: 0; border-bottom: 1px solid var(--color-neutral-3); }
+.lancamentos b { font-weight: 600; overflow-wrap: anywhere; }
+.lancamentos small { display: block; font-size: 13px; }
+.lancamentos .direita { display: grid; justify-items: end; gap: 4px; font-weight: 600; }
+.cheio { width: 100%; margin-top: 12px; }
+.redondo:disabled { opacity: .3; cursor: default; }
+.escolhas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.escolhas button { min-height: 40px; padding: 0 12px; border: 1px solid var(--color-border-2); border-radius: var(--border-radius-medium); background: var(--color-bg-5); cursor: pointer; }
+.escolhas button:hover, .escolhas [aria-pressed='true'] { border-color: rgb(var(--primary-6)); color: rgb(var(--primary-6)); background: var(--color-primary-light-1); }
+.janela .marcado { display: flex; align-items: flex-start; gap: 10px; color: var(--color-text-1); cursor: pointer; }
+.marcado input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: rgb(var(--primary-6)); flex: none; }
+.resumo { list-style: disc; padding-left: 20px; display: grid; gap: 6px; }
+
+.topo .arco-btn-secondary { background: var(--color-bg-2); }
+.topo .arco-btn-secondary:hover { background: var(--color-fill-3); }
+.topo .filtro { background: var(--color-fill-3); }
+.topo .botoes { align-items: center; }
+
 /* Ajustes */
 .linha-fixa { display: grid; grid-template-columns: minmax(0, 1fr) 116px 40px; gap: 8px; align-items: center; padding: 4px 0; }
 .linha-metodo { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 8px; align-items: center; padding: 4px 0; }
