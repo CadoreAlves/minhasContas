@@ -1,6 +1,6 @@
 # Minhas contas
 
-Controle de contas do mês: painel de início, lista do mês, visão do ano e ajustes. HTML, CSS e JavaScript puros, sem etapa de build. A interface fica no GitHub Pages; login e dados ficam no Firebase.
+Controle de contas do mês: tetos de gasto no início, contas do mês, gastos, visão do ano e ajustes. HTML, CSS e JavaScript puros, sem etapa de build. A interface fica no GitHub Pages; login e dados ficam no Firebase.
 
 > **Nunca coloque seus valores neste repositório.** Ele é público. Backups e históricos já estão no `.gitignore`, mas o envio pelo site do GitHub não respeita esse arquivo.
 

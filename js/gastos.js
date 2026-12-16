@@ -5,7 +5,7 @@ import { r2, somaMes } from './calculo.js';
 // grupo: contas e dia = gasto; pontual = gasto grande e raro; renda = entrou; fora = não é gasto nem renda
 export const CATEGORIAS = {
   moradia: ['Moradia', 'contas'], contas: ['Água, luz e internet', 'contas'], cartao: ['Fatura sem detalhe', 'contas'], juros: ['Juros e multas', 'contas'], impostos: ['Impostos e taxas', 'contas'],
-  mercado: ['Mercado', 'dia'], restaurantes: ['Restaurantes e lanches', 'dia'], delivery: ['iFood e delivery', 'dia'], transporte: ['Transporte', 'dia'],
+  mercado: ['Mercado', 'dia'], restaurantes: ['Restaurantes e lanches', 'dia'], delivery: ['iFood e delivery', 'dia'], uber: ['Uber e 99', 'dia'], transporte: ['Transporte', 'dia'],
   pet: ['Pet shop', 'dia'], saude: ['Saúde e farmácia', 'dia'], beleza: ['Beleza e cuidados', 'dia'], compras: ['Roupas e compras', 'dia'],
   casa: ['Casa e construção', 'dia'], lazer: ['Lazer e passeios', 'dia'], jogos: ['Jogos', 'dia'], online: ['Assinaturas e serviços', 'dia'],
   pessoas: ['Pix para pessoas', 'dia'], outros: ['A classificar', 'dia'],
@@ -21,7 +21,7 @@ export const simples = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g,
 // Regras gerais. As suas (lugares do bairro, pessoas) ficam em Ajustes > dados, nunca aqui.
 const GERAIS = [
   ['investimentos', /\b(cdb|lci|lca|tesouro direto|porquinho|fundo de inv)/], ['delivery', /^(ifd\*|ifood|rappi|ze delivery)|\bifood/],
-  ['transporte', /\b(uber|99 ?(app|pop|tecnologia)|cabify|metro|mobilida|onibus|posto|shell|ipiranga|estacionamento|izy ?pass|sem parar|auto ?posto|combust)/],
+  ['uber', /^(uber|99 ?(app|pop|tecnologia)|cabify)|\buber\b/], ['transporte', /\b(metro|mobilida|onibus|posto|shell|ipiranga|estacionamento|izy ?pass|sem parar|auto ?posto|combust)/],
   ['mercado', /(supermerc|mercado\b|atacad|atacarejo|carrefour|pao de acucar|assai|hortifrut|hortfrut|hortfruit|sacolao|varejao|frutaria|acougue|carnes\b|frios\b|big box|mercearia|panificadora|padaria)/],
   ['pet', /((^|[ *])pets?|petz|cobasi|veterin|vet\b|petlove)/],
   ['saude', /(drogari|drogasil|farmac|farma\b|pague menos|droga raia|clinica|laborat|odonto|\botica|optometria|psico|terapia)/],

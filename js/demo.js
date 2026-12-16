@@ -36,5 +36,10 @@ export function dadosDemo(hoje = new Date()) {
     if (i === 2) por(17, 'Loja dos Colchões', -1890, 'Pix enviado'), itens[`demo-${ym}-${k - 1}`].cat = 'pontual';
     if (Object.keys(itens).length) extratos[ym] = { itens };
   }
-  return { ficticio: true, meses, extratos, ajustes: { fixas: [{ nome: 'Aluguel', valor: 1800 }, { nome: 'Condomínio', valor: 420 }], metodos: ['Inter', 'Nubank', 'Boleto', 'Pix'], regras: [], metas: { delivery: 250, restaurantes: 300 } } };
+  return { ficticio: true, meses, extratos, ajustes: { fixas: [{ nome: 'Aluguel', valor: 1800 }, { nome: 'Condomínio', valor: 420 }], metodos: ['Inter', 'Nubank', 'Boleto', 'Pix'], regras: [], metas: {}, salario: 6200, categorias: {}, parcelamentos: [{ nome: 'Notebook', valor: 210, ultima: somaMes(atual, 4) }], tetos: [
+    ['lazer', 'Lazer', 'lazer', ['restaurantes', 'delivery', 'lazer'], 500, 'semana'], ['uber', 'Uber', 'uber', ['uber'], 120, 'mes'], ['mercado', 'Mercado', 'mercado', ['mercado'], 700, 'mes'],
+    ['moradia', 'Moradia', 'casa', ['moradia', 'impostos'], 2300, 'fixo'], ['contas', 'Água, luz e internet', 'luz', ['contas'], 220, 'fixo'], ['pets', 'Pets', 'pet', ['pet'], 100, 'mes'],
+    ['transporte', 'Transporte', 'transporte', ['transporte'], 320, 'mes'], ['compras', 'Compras', 'compras', ['compras'], 200, 'mes'], ['saude', 'Saúde e cuidados', 'saude', ['saude', 'beleza'], 150, 'mes'],
+    ['assinaturas', 'Assinaturas', 'assinaturas', ['online'], 60, 'mes'], ['jogos', 'Jogos', 'jogos', ['jogos'], 80, 'mes']
+  ].map(([id, nome, icone, cats, valor, ritmo]) => ({ id, nome, icone, cats, valor, ritmo })) } };
 }
